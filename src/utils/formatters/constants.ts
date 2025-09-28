@@ -11,6 +11,7 @@ export const COLORS = {
     success: '#16a34a',
     warning: '#d97706',
     gray: '#94a3b8',
+    black: '#000'
   };
   
   export const GRID_CONFIG = {

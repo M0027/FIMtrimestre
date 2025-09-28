@@ -13,12 +13,14 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { RootStackParamList } from '../../../App'; // Assuming App.tsx is in the root
 import { COLORS } from '../../utils/formatters/constants';
 import { SecureStorage } from '../../services/secureStorage';
+import { useNavigation} from '@react-navigation/native';
 
 type TermsConditionsScreenProps = StackScreenProps<RootStackParamList, 'TermsConditions'>;
 
 export default function TermsConditionsScreen({ navigation, route }: TermsConditionsScreenProps) {
   const [accepted, setAccepted] = useState(false);
   const { onOnboardingComplete } = route.params;
+  const navigate = useNavigation()
 
   useEffect(() => {
     // Permitir todas as orientações quando esta tela é montada
@@ -40,7 +42,9 @@ export default function TermsConditionsScreen({ navigation, route }: TermsCondit
       await SecureStorage.setOnboardingComplete(true);
       if (onOnboardingComplete) {
         onOnboardingComplete();
+        navigation.navigate({name: 'Home'})
       }
+
     } catch (error) {
       Alert.alert('Erro', 'Não foi possível completar a configuração. Tente novamente.');
     }
@@ -48,7 +52,7 @@ export default function TermsConditionsScreen({ navigation, route }: TermsCondit
 
   return (
     <View style={styles.container}>
-      <StatusBar backgroundColor={COLORS.primary} barStyle="light-content" />
+      <StatusBar backgroundColor={COLORS.surface} barStyle="dark-content" />
       
       {/* Header */}
       <View style={styles.header}>
@@ -145,7 +149,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: COLORS.textPrimary,
+    color: COLORS.primaryDark,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -162,7 +166,7 @@ const styles = StyleSheet.create({
   termsTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: COLORS.textPrimary,
+    color: COLORS.primaryDark,
     marginTop: 20,
     marginBottom: 8,
   },

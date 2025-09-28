@@ -1,5 +1,4 @@
 import * as SecureStore from 'expo-secure-store';
-import { COLORS } from '../utils/formatters/constants';
 
 export interface SchoolData {
   schoolName: string;
@@ -129,6 +128,17 @@ export class SecureStorage {
       const savedPin = await SecureStore.getItemAsync(this.KEYS.APP_PIN);
       return savedPin === pin;
     } catch (error) {
+      return false;
+    }
+  }
+
+  // Verificar se um PIN existe
+  static async hasPin(): Promise<boolean> {
+    try {
+      const savedPin = await SecureStore.getItemAsync(this.KEYS.APP_PIN);
+      return savedPin !== null;
+    } catch (error) {
+      console.error('Erro ao verificar existência do PIN:', error);
       return false;
     }
   }

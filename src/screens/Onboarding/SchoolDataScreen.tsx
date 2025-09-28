@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import {
   View,
   Text,
@@ -11,29 +11,132 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { StackNavigationProp, StackScreenProps } from '@react-navigation/stack';
+import { StackScreenProps } from '@react-navigation/stack';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { RootStackParamList } from '../../../App';
 import { COLORS } from '../../utils/formatters/constants';
 import { SecureStorage } from '../../services/secureStorage';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withDelay,
+  runOnJS,
+} from 'react-native-reanimated';
+import { useFocusEffect } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
+import PinConfirmationScreen from '../../../src/screens/PinConfirme'; // Import PinConfirmationScreen
+import { StackActions } from '@react-navigation/native'; // Make sure StackActions is imported
+
+const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
 type SchoolDataScreenProps = StackScreenProps<RootStackParamList, 'SchoolData'>;
 
 export default function SchoolDataScreen({ navigation }: SchoolDataScreenProps) {
+  const navigate = useNavigation()
   const [schoolName, setSchoolName] = useState('');
   const [teacherName, setTeacherName] = useState('');
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
 
-  useEffect(() => {
-    // Permitir todas as orientações quando esta tela é montada
-    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.ALL);
+  // Animation shared values
+  const headerOpacity = useSharedValue(0);
+  const headerTranslateY = useSharedValue(50);
+  const formOpacity = useSharedValue(0);
+  const formTranslateY = useSharedValue(50);
+  const backButtonOpacity = useSharedValue(0);
+  const backButtonTranslateY = useSharedValue(50);
+  const continueButtonOpacity = useSharedValue(0);
+  const continueButtonTranslateY = useSharedValue(50);
+  const continueButtonShadowOpacity = useSharedValue(0);
 
+  useEffect(() => {
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.ALL);
     return () => {
-      // Desbloquear a orientação quando esta tela é desmontada
       ScreenOrientation.unlockAsync();
     };
   }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      // Reset values before starting animation
+      headerOpacity.value = 0;
+      headerTranslateY.value = 50;
+      formOpacity.value = 0;
+      formTranslateY.value = 50;
+      backButtonOpacity.value = 0;
+      backButtonTranslateY.value = 50;
+      continueButtonOpacity.value = 0;
+      continueButtonTranslateY.value = 50;
+      continueButtonShadowOpacity.value = 0;
+
+      // Entrance animations
+      headerOpacity.value = withTiming(1, { duration: 800 });
+      headerTranslateY.value = withTiming(0, { duration: 800 });
+
+      formOpacity.value = withDelay(200, withTiming(1, { duration: 1000 }));
+      formTranslateY.value = withDelay(200, withTiming(0, { duration: 1000 }));
+
+      backButtonOpacity.value = withDelay(400, withTiming(1, { duration: 1200 }));
+      backButtonTranslateY.value = withDelay(400, withTiming(0, { duration: 1200 }));
+
+      continueButtonOpacity.value = withDelay(400, withTiming(1, { duration: 1200 }));
+      continueButtonTranslateY.value = withDelay(400, withTiming(0, { duration: 1200 }));
+      continueButtonShadowOpacity.value = withDelay(400, withTiming(0.1, { duration: 1200 }));
+
+      return () => {
+        // Optional cleanup when screen loses focus
+      };
+    }, [
+      headerOpacity, headerTranslateY,
+      formOpacity, formTranslateY,
+      backButtonOpacity, backButtonTranslateY,
+      continueButtonOpacity, continueButtonTranslateY, continueButtonShadowOpacity
+    ])
+  );
+
+  const headerAnimatedStyle = useAnimatedStyle(() => {
+    return {
+      opacity: headerOpacity.value,
+      transform: [{ translateY: headerTranslateY.value }],
+    };
+  });
+
+  const formAnimatedStyle = useAnimatedStyle(() => {
+    return {
+      opacity: formOpacity.value,
+      transform: [{ translateY: formTranslateY.value }],
+    };
+  });
+
+  const backButtonAnimatedStyle = useAnimatedStyle(() => {
+    return {
+      opacity: backButtonOpacity.value,
+      transform: [{ translateY: backButtonTranslateY.value }],
+    };
+  });
+
+  const continueButtonAnimatedStyle = useAnimatedStyle(() => {
+    return {
+      opacity: continueButtonOpacity.value,
+      transform: [{ translateY: continueButtonTranslateY.value }],
+      shadowOpacity: continueButtonShadowOpacity.value,
+    };
+  });
+
+  const exitAnimations = (callback: () => void) => {
+    headerOpacity.value = withTiming(0, { duration: 400 });
+    headerTranslateY.value = withTiming(-50, { duration: 400 });
+    formOpacity.value = withTiming(0, { duration: 400 });
+    formTranslateY.value = withTiming(-50, { duration: 400 });
+    backButtonOpacity.value = withTiming(0, { duration: 400 });
+    backButtonTranslateY.value = withTiming(-50, { duration: 400 });
+    continueButtonOpacity.value = withTiming(0, { duration: 400 });
+    continueButtonTranslateY.value = withTiming(-50, { duration: 400 });
+    continueButtonShadowOpacity.value = withTiming(0, { duration: 400 }, () => {
+      runOnJS(callback)();
+    });
+  };
 
   const handleContinue = async () => {
     // Validações
@@ -52,40 +155,44 @@ export default function SchoolDataScreen({ navigation }: SchoolDataScreenProps) 
       return;
     }
 
+    // IMPORTANT: Remove or comment out the SecureStorage.saveSchoolData call from here.
+    // It will now be handled in PinConfirmationScreen.
+    
     try {
-      // Salvar dados de forma segura
+       //Salvar dados de forma segura
       await SecureStorage.saveSchoolData({
         schoolName: schoolName.trim(),
         teacherName: teacherName.trim(),
         pin: pin,
       });
 
-      navigation.navigate('TermsConditions', {});
+      exitAnimations(() => navigation.navigate({ name: 'TermsConditions' }));
     } catch (error) {
       Alert.alert('Erro', 'Não foi possível salvar os dados. Tente novamente.');
     }
+    
   };
 
   const isFormValid = schoolName.trim() && teacherName.trim() && pin.length === 4 && pin === confirmPin;
 
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <StatusBar backgroundColor={COLORS.primary} barStyle="light-content" />
-      
+      <StatusBar backgroundColor={COLORS.surface} barStyle="dark-content" />
+
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Header */}
-        <View style={styles.header}>
+        <Animated.View style={[styles.header, headerAnimatedStyle]}>
           <Text style={styles.title}>Dados da Escola</Text>
           <Text style={styles.subtitle}>
             Configure suas informações para personalizar a experiência
           </Text>
-        </View>
+        </Animated.View>
 
         {/* Formulário */}
-        <View style={styles.form}>
+        <Animated.View style={[styles.form, formAnimatedStyle]}>
           {/* Nome da Escola */}
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Nome da Escola *</Text>
@@ -143,25 +250,25 @@ export default function SchoolDataScreen({ navigation }: SchoolDataScreenProps) 
           <Text style={styles.securityNote}>
             🔒 Seus dados serão armazenados de forma segura no seu dispositivo
           </Text>
-        </View>
+        </Animated.View>
 
         {/* Botões */}
         <View style={styles.buttonContainer}>
-          <TouchableOpacity 
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
+          <AnimatedTouchableOpacity
+            style={[styles.backButton, backButtonAnimatedStyle]}
+            onPress={() => exitAnimations(() => navigation.goBack())}
           >
             <Text style={styles.backButtonText}>Voltar</Text>
-          </TouchableOpacity>
+          </AnimatedTouchableOpacity>
 
-          <TouchableOpacity 
-            style={[styles.continueButton, !isFormValid && styles.disabledButton]}
+          <AnimatedTouchableOpacity
+            style={[styles.continueButton, !isFormValid && styles.disabledButton, continueButtonAnimatedStyle]}
             onPress={handleContinue}
             disabled={!isFormValid}
           >
             <Text style={styles.continueButtonText}>Continuar</Text>
             <Text style={styles.continueButtonIcon}>→</Text>
-          </TouchableOpacity>
+          </AnimatedTouchableOpacity>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -185,7 +292,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: COLORS.textPrimary,
+    color: COLORS.primaryDark,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -208,10 +315,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   input: {
-    borderWidth: 1,
+    borderBottomWidth: 1,
     borderColor: COLORS.textSecondary,
-    borderRadius: 8,
-    padding: 16,
+    padding: 14,
     fontSize: 16,
     color: COLORS.textPrimary,
     backgroundColor: COLORS.surface,
@@ -247,6 +353,10 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 24,
     borderRadius: 8,
+    shadowColor: '#000', // Manter shadowColor aqui
+    // shadowOpacity: 0.1, // REMOVIDO: Agora controlado por Reanimated
+    shadowRadius: 4,
+    elevation: 3,
   },
   disabledButton: {
     backgroundColor: COLORS.textSecondary,
